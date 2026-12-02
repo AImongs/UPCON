@@ -174,7 +174,7 @@ class MainWindow(QMainWindow):
         self._refresh_output_hint()
 
     def output_hint_text(self) -> str:
-        """결과 저장 규칙을 초보자 문장으로. 예: 원본 옆 / 파일명 뒤 _2x·_1080p·_4k."""
+        """결과 저장 규칙을 초보자 문장으로. 예: 원본 옆 / 파일명 뒤 _2x·_1080p·_1440p·_4k."""
         suffix = output_suffix(self.options.output_mode())
         if self.config.output_dir:
             return f"결과 영상은 {self.config.output_dir} 폴더에 파일명 뒤에 {suffix}가 붙어 저장됩니다."
@@ -303,7 +303,7 @@ class MainWindow(QMainWindow):
         mode = self.options.mode()
         if mode == ProcessMode.CLOUD:
             return True
-        if mode == ProcessMode.LOCAL:
+        if mode in (ProcessMode.LOCAL, ProcessMode.CPU):
             return False
         d = self.last_decision
         return d is not None and d.provider is not None and d.provider.kind == "cloud"
@@ -352,7 +352,7 @@ class MainWindow(QMainWindow):
         output_mode = self.options.output_mode()
         decision = self.controller.decide(self.options.mode(), scale, output_mode)
         if decision.provider is None:
-            if self.options.mode() != ProcessMode.LOCAL and not credentials.has_fal_key():
+            if self.options.mode() not in (ProcessMode.LOCAL, ProcessMode.CPU) and not credentials.has_fal_key():
                 self._prompt_connect_cloud(decision.message)
             else:
                 self._warn("업스케일을 시작할 수 없습니다", decision.message)

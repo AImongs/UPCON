@@ -18,18 +18,22 @@ class ProcessMode(str, Enum):
 
     AUTO = "auto"
     LOCAL = "local"
+    CPU = "cpu"          # 그래픽카드 없이 FFmpeg 로 1440p(2026-11-28) — 출력 해상도는 1440p 고정
     CLOUD = "cloud"
 
 
 PROCESS_MODE_LABELS: dict[ProcessMode, str] = {
     ProcessMode.AUTO: "자동",
     ProcessMode.LOCAL: "내 PC GPU",
+    ProcessMode.CPU: "내 PC CPU (1440p)",
     ProcessMode.CLOUD: "클라우드 고화질",
 }
 
 PROCESS_MODE_HINTS: dict[ProcessMode, str] = {
     ProcessMode.AUTO: "내 PC로 처리할 수 있으면 PC에서, 아니면 클라우드에서 처리합니다.",
     ProcessMode.LOCAL: "내 PC의 그래픽카드로 처리합니다. 비용이 들지 않습니다.",
+    ProcessMode.CPU: ("그래픽카드 없이 CPU 로 1440p 로 키우고 옅게 선명하게 합니다. 비용이 들지 않습니다. "
+                      "AI 처리가 아니라 얼굴 디테일이 새로 생기지는 않지만, 유튜브에 올릴 때 화질에 유리합니다."),
     ProcessMode.CLOUD: "ByteDance PRO · AI 영상 고화질 복원 · 처리시간이 오래 걸릴 수 있습니다. 내 fal.ai 계정에서 비용이 청구됩니다.",
 }
 
@@ -61,18 +65,21 @@ class OutputMode(str, Enum):
 
     TWO_X = "2x"
     FHD = "1080p"
+    QHD = "1440p"
     UHD = "4k"
 
 
 OUTPUT_MODE_LABELS: dict[OutputMode, str] = {
     OutputMode.TWO_X: "2× 업스케일",
     OutputMode.FHD: "1080p",
+    OutputMode.QHD: "1440p",
     OutputMode.UHD: "4K",
 }
 
 OUTPUT_MODE_HINTS: dict[OutputMode, str] = {
     OutputMode.TWO_X: "원본 가로·세로를 정확히 2배로 늘립니다.",
     OutputMode.FHD: "원본 화면비를 유지하며 FHD(1080p) 크기로 만듭니다.",
+    OutputMode.QHD: "원본 화면비를 유지하며 QHD(1440p) 크기로 만듭니다. 유튜브는 1440p 이상 영상에 더 좋은 압축을 씁니다.",
     OutputMode.UHD: "원본 화면비를 유지하며 4K 크기로 만듭니다.",
 }
 
@@ -114,8 +121,12 @@ def parse_picture_look(value: str) -> PictureLook:
 
 
 def output_suffix(mode: OutputMode) -> str:
-    """결과 파일명 접미사. 예: 영상.mp4 -> 영상_2x.mp4 / 영상_1080p.mp4 / 영상_4k.mp4."""
+    """결과 파일명 접미사. 예: 영상.mp4 -> 영상_2x.mp4 / 영상_1080p.mp4 / 영상_1440p.mp4 / 영상_4k.mp4."""
     return f"_{mode.value}"
+
+
+CPU_OUTPUT_MODE = OutputMode.QHD
+"""'내 PC CPU' 처리 방식의 출력 해상도(고정)."""
 
 
 def parse_output_mode(value: str) -> OutputMode:

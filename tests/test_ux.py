@@ -485,3 +485,16 @@ def test_single_instance_key_is_path_normalized(tmp_path):
     d = tmp_path / "Data"
     d.mkdir()
     assert instance_key(d) == instance_key(Path(str(d).upper())) == instance_key(Path(str(d).replace("\\", "/")))
+
+
+# ---------------------------------------------------------------- 내 PC CPU: 1440p 고정·느낌 잠금, 벗어나면 되돌림
+def test_cpu_mode_locks_1440p_and_restores(win):
+    from upcon.core.constants import OutputMode, ProcessMode
+    win.options.set_output_mode(OutputMode.FHD)
+    win.options.set_mode(ProcessMode.CPU)
+    assert win.options.output_mode() == OutputMode.QHD
+    assert not win.options._output_mode_buttons[OutputMode.FHD].isEnabled()
+    assert not any(rb.isEnabled() for rb in win.options._look_buttons.values())
+    win.options.set_mode(ProcessMode.LOCAL)
+    assert win.options.output_mode() == OutputMode.FHD
+    assert win.options._output_mode_buttons[OutputMode.UHD].isEnabled()

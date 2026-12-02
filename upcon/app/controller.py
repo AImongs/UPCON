@@ -24,6 +24,7 @@ from upcon.core.router import Decision, Router
 from upcon.core.tempfs import cleanup_stale_jobs, default_temp_root
 from upcon.providers.base import UpscalerProvider
 from upcon.providers.fal_bytedance import FalByteDanceProvider
+from upcon.providers.local_cpu import LocalCpuProvider
 from upcon.providers.local_ncnn import LocalNcnnProvider
 
 # FlashVSR provider(upcon.providers.fal_flashvsr)는 삭제하지 않고 보존한다 — 다만 화질 비교
@@ -45,11 +46,13 @@ class Controller(QObject):
         self.env: SystemEnv | None = None
         self.local_ncnn = LocalNcnnProvider(config)
         self.cloud_provider = FalByteDanceProvider(config)
+        self.local_cpu = LocalCpuProvider(config)
         self.providers: dict[str, UpscalerProvider] = {
             self.local_ncnn.id: self.local_ncnn,
             self.cloud_provider.id: self.cloud_provider,
+            self.local_cpu.id: self.local_cpu,
         }
-        self.router = Router(config, [self.local_ncnn], [self.cloud_provider])
+        self.router = Router(config, [self.local_ncnn], [self.cloud_provider], [self.local_cpu])
         self.keep_awake = KeepAwake()
         self.jobs = JobManager(self._run_job, self._emit_job, self._emit_batch, self.keep_awake)
         self._probed.connect(self._on_probed_main)

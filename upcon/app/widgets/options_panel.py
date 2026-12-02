@@ -1,4 +1,4 @@
-"""처리 방식(자동/내 PC/클라우드), 출력 해상도(2×/1080p/4K), 화질 느낌 선택 카드."""
+"""처리 방식(자동/내 PC GPU/내 PC CPU/클라우드), 출력 해상도(2×/1080p/1440p/4K), 화질 느낌 선택 카드."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
 )
 
 from upcon.core.constants import (
-    DEFAULT_OUTPUT_MODE, DEFAULT_PICTURE_LOOK, OUTPUT_MODE_HINTS, OUTPUT_MODE_LABELS, PICTURE_LOOK_HINTS,
+    CPU_OUTPUT_MODE, DEFAULT_OUTPUT_MODE, DEFAULT_PICTURE_LOOK, OUTPUT_MODE_HINTS, OUTPUT_MODE_LABELS, PICTURE_LOOK_HINTS,
     PICTURE_LOOK_LABELS, PROCESS_MODE_HINTS, PROCESS_MODE_LABELS, OutputMode, PictureLook, ProcessMode,
 )
 
@@ -95,6 +95,7 @@ class OptionsPanel(QFrame):
         self.output_hint.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         outer.addWidget(self.output_hint)
 
+        self._output_before_cpu: OutputMode | None = None
         self.mode_group.buttonToggled.connect(self._on_mode_toggled)
         self.output_mode_group.buttonToggled.connect(self._on_output_mode_toggled)
         self.look_group.buttonToggled.connect(self._on_look_toggled)
@@ -139,7 +140,26 @@ class OptionsPanel(QFrame):
         if checked:
             mode = ProcessMode(button.property("mode"))
             self.mode_hint.setText(PROCESS_MODE_HINTS[mode])
+            self._apply_cpu_lock(mode == ProcessMode.CPU)
             self.modeChanged.emit(mode)
+
+    def _apply_cpu_lock(self, cpu: bool) -> None:
+        """내 PC CPU 는 1440p 고정·AI 없음 — 다른 해상도와 '화질 느낌'을 잠그고, 벗어나면 전에 고른 해상도로 돌려놓는다."""
+        if cpu:
+            if self._output_before_cpu is None:
+                self._output_before_cpu = self.output_mode()
+            self._output_mode_buttons[CPU_OUTPUT_MODE].setChecked(True)
+        for m, rb in self._output_mode_buttons.items():
+            rb.setEnabled(not cpu or m == CPU_OUTPUT_MODE)
+        for rb in self._look_buttons.values():
+            rb.setEnabled(not cpu)
+        if cpu:
+            self.look_hint.setText("내 PC CPU 는 AI 처리가 없어 화질 느낌을 쓰지 않습니다.")
+        else:
+            self.look_hint.setText(PICTURE_LOOK_HINTS[self.look()])
+            if self._output_before_cpu is not None:
+                self._output_mode_buttons[self._output_before_cpu].setChecked(True)
+                self._output_before_cpu = None
 
     def _on_output_mode_toggled(self, button, checked: bool) -> None:
         if checked:

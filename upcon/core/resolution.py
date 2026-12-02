@@ -15,7 +15,7 @@ from __future__ import annotations
 from upcon.core.constants import OutputMode
 
 # FHD/4K 의 '짧은 변' 길이. 가로형은 세로 길이, 세로형은 가로 길이가 이 값이 된다.
-_SHORT_EDGE = {OutputMode.FHD: 1080, OutputMode.UHD: 2160}
+_SHORT_EDGE = {OutputMode.FHD: 1080, OutputMode.QHD: 1440, OutputMode.UHD: 2160}
 
 _RATIO_16_9 = 16 / 9
 _RATIO_9_16 = 9 / 16

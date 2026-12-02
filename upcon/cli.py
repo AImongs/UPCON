@@ -43,10 +43,11 @@ def main() -> int:
     ap.add_argument("--out-dir", type=Path, default=None)
     ap.add_argument("--scale", type=int, default=2)
     ap.add_argument("--mode", choices=[m.value for m in OutputMode], default=None,
-                    help="출력 해상도: 2x(기본)|1080p|4k (STEP 10)")
+                    help="출력 해상도: 2x(기본)|1080p|1440p|4k (STEP 10)")
     ap.add_argument("--cancel-after", type=float, default=None, help="N초 후 취소 (테스트용)")
     ap.add_argument("--temp-budget-mb", type=int, default=None)
     ap.add_argument("--cloud", action="store_true", help="fal.ai FlashVSR 로 처리 (비용 발생, 확인 프롬프트 있음)")
+    ap.add_argument("--cpu", action="store_true", help="그래픽카드 없이 FFmpeg 로 1440p (내 PC CPU, 무료)")
     a = ap.parse_args()
 
     setup_logging(logging.INFO)
@@ -61,7 +62,11 @@ def main() -> int:
         cfg.temp_budget_mb = a.temp_budget_mb
 
     env = detect_system_env()
-    provider = FalFlashVSRProvider(cfg) if a.cloud else LocalNcnnProvider(cfg)
+    if a.cpu:
+        from upcon.providers.local_cpu import LocalCpuProvider
+        provider = LocalCpuProvider(cfg)
+    else:
+        provider = FalFlashVSRProvider(cfg) if a.cloud else LocalNcnnProvider(cfg)
     avail = provider.check_availability(env, a.scale)
     print(f"availability: ok={avail.ok} {avail.reason} [{avail.detail}]")
     if not avail.ok:

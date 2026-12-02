@@ -203,20 +203,23 @@ def start_encoder(dst: Path, src_for_audio: Path, info: VideoInfo, fps: str,
 
 def run_plain_resize(src: Path, dst: Path, info: VideoInfo, target_w: int, target_h: int,
                      crf: int, preset: str, encoder: str, cancel: CancelToken,
-                     on_frame) -> None:
+                     on_frame, extra_vf: str = "", codec_args: list[str] | None = None,
+                     timeout: int = 600) -> None:
     """AI 업스케일 없이 FFmpeg 만으로 원본을 target_w×target_h 로 리사이즈/재인코딩한다.
 
     1080p/4K 출력 모드인데 원본이 이미 목표 크기 이상이면(예: 4K 원본에 1080p 선택) 불필요한
     AI 확대를 피하려고 쓴다(resolution.needs_ai_upscale). 디코드→(AI 없이)→인코드를 FFmpeg
     한 프로세스가 전부 처리하므로 청크/파이프 구조가 필요 없다 — 가장 단순한 경로.
-    on_frame(done_frames) 로 진행률을 보고한다(ffmpeg 자체 -progress 출력 기반)."""
+    on_frame(done_frames) 로 진행률을 보고한다(ffmpeg 자체 -progress 출력 기반).
+    extra_vf: 크기 조정 뒤에 붙일 필터(내 PC CPU 1440p 의 옅은 샤픈). codec_args: 비디오 코덱 인자를 직접 줄 때."""
     cmd = [str(ffmpeg_path()), "-v", "error", "-y", "-nostdin", "-i", str(src),
            "-map", "0:v:0"]
     if info.has_audio:
         cmd += ["-map", "0:a:0"]
         cmd += ["-c:a", "copy"] if info.audio_codec in _MP4_AUDIO_COPY_OK else ["-c:a", "aac", "-b:a", "192k"]
-    cmd += ["-vf", f"scale={target_w}:{target_h}:flags=lanczos"]
-    cmd += _video_codec_args(encoder, crf, preset)
+    vf = f"scale={target_w}:{target_h}:flags=lanczos" + (f",{extra_vf}" if extra_vf else "")
+    cmd += ["-vf", vf]
+    cmd += codec_args if codec_args is not None else _video_codec_args(encoder, crf, preset)
     cmd += ["-pix_fmt", "yuv420p", "-movflags", "+faststart",
             "-progress", "pipe:1", "-nostats", str(dst)]
     log.info("plain resize cmd: %s", _scrub_cmd(cmd, src, dst))
@@ -232,13 +235,23 @@ def run_plain_resize(src: Path, dst: Path, info: VideoInfo, target_w: int, targe
                     on_frame(int(line.strip().split("=", 1)[1]))
                 except (ValueError, IndexError):
                     pass
-        p.wait(timeout=600)
+        p.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
         kill_process(p)
         raise UpconError("결과 영상을 저장하는 데 시간이 너무 오래 걸립니다.", "plain resize timeout")
     if p.returncode != 0 or not dst.exists():
         stderr = p.stderr.read() if p.stderr else ""
-        raise UpconError("결과 영상을 저장하지 못했습니다.", f"plain resize rc={p.returncode}: {stderr[-800:]}")
+        raise UpconError(explain_ffmpeg_error(stderr), f"plain resize rc={p.returncode}: {stderr[-800:]}")
+
+
+def explain_ffmpeg_error(stderr: str) -> str:
+    """ffmpeg 오류에서 사용자가 할 수 있는 일을 — 메모리·디스크 부족은 따로 알려 준다."""
+    low = (stderr or "").lower()
+    if any(k in low for k in ("malloc", "cannot allocate", "out of memory")):
+        return "메모리(RAM)가 부족해 결과 영상을 저장하지 못했습니다. 다른 프로그램을 닫고 다시 해 보세요."
+    if "no space" in low:
+        return "저장 공간이 부족해 결과 영상을 저장하지 못했습니다. 디스크를 비우고 다시 해 보세요."
+    return "결과 영상을 저장하지 못했습니다."
 
 
 def bmp_header(width: int, height: int) -> bytes:

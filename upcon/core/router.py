@@ -27,10 +27,12 @@ class Decision:
 
 class Router:
     def __init__(self, config: AppConfig, local_providers: list[UpscalerProvider],
-                 cloud_providers: list[UpscalerProvider] | None = None):
+                 cloud_providers: list[UpscalerProvider] | None = None,
+                 cpu_providers: list[UpscalerProvider] | None = None):
         self.config = config
         self.local = local_providers
         self.cloud = cloud_providers or []
+        self.cpu = cpu_providers or []
 
     def _order_local(self) -> list[UpscalerProvider]:
         prio = self.config.routing.local_engine_priority
@@ -41,6 +43,14 @@ class Router:
 
     def decide(self, mode: ProcessMode, env: SystemEnv, scale: int,
               output_mode: OutputMode = DEFAULT_OUTPUT_MODE) -> Decision:
+        if mode == ProcessMode.CPU:
+            for p in self.cpu:
+                a = p.check_availability(env, scale, output_mode)
+                if a.ok:
+                    return Decision(p, a.reason, a.detail)
+                return Decision(None, a.reason, a.detail)
+            return Decision(None, "내 PC CPU 처리 방식을 사용할 수 없습니다.", "no cpu provider")
+
         local_reasons: list[str] = []
         if mode in (ProcessMode.AUTO, ProcessMode.LOCAL):
             for p in self._order_local():
@@ -54,7 +64,8 @@ class Router:
 
         if mode == ProcessMode.LOCAL:
             why = local_reasons[0] if local_reasons else "내 PC에서 처리할 수 없습니다."
-            return Decision(None, f"{why}\n처리 방식을 '자동' 또는 '클라우드 GPU'로 바꿔 보세요.", "local unavailable")
+            return Decision(None, f"{why}\n처리 방식을 '내 PC CPU (1440p)'(무료) 또는 '클라우드 고화질'로 바꿔 보세요.",
+                            "local unavailable")
 
         # 클라우드
         if mode in (ProcessMode.AUTO, ProcessMode.CLOUD):
