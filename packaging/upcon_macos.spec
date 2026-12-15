@@ -1,15 +1,19 @@
 # -*- mode: python ; coding: utf-8 -*-
-r"""UPCON macOS Apple Silicon build.
+r"""UPCON macOS build (Apple Silicon / Intel — 빌드하는 Python 의 아키텍처를 따른다).
 
 Includes Real-ESRGAN ncnn/MoltenVK, local AI models, and source-built FFmpeg.
 Build: python -m PyInstaller packaging/upcon_macos.spec --noconfirm
 Ad-hoc signed development build; no Developer ID or notarization.
 """
+import platform
 import re
 from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
 APP_VERSION = re.search(r'__version__ = "([^"]+)"', (ROOT / "upcon" / "version.py").read_text(encoding="utf-8")).group(1)
+
+# 인텔(x86_64) Python 으로 빌드하면 인텔용 — packaging/build_macos.sh 가 ARCH 에 맞는 Python 을 고른다.
+IS_X64 = platform.machine() == "x86_64"
 
 datas = [
     (str(ROOT / "upcon" / "resources" / "styles.qss"), "upcon/resources"),
@@ -28,7 +32,7 @@ if APP_ICON:
 # STEP MAC-4B: FFmpeg/ffprobe(arm64) — scripts/build_ffmpeg_macos_arm64.sh 가 빌드해 둔 경우에만
 # 포함한다. Windows spec(upcon.spec)이 bin/ 전체를 통째로 datas 에 넣는 것과 같은 방식으로,
 # PyInstaller 의 binaries= 의존성 재분석(코드사인/링크 재작성 위험)을 피하기 위해 datas 를 쓴다.
-FFMPEG_BIN_DIR = ROOT / "bin-macos-arm64"
+FFMPEG_BIN_DIR = ROOT / ("bin-macos-x64" if IS_X64 else "bin-macos-arm64")
 if FFMPEG_BIN_DIR.is_dir():
     for f in sorted(FFMPEG_BIN_DIR.iterdir()):
         if f.is_file() and f.name in ("ffmpeg", "ffprobe"):
@@ -101,7 +105,7 @@ app = BUNDLE(
     version=APP_VERSION,
     info_plist={
         "NSHighResolutionCapable": True,
-        "LSMinimumSystemVersion": "11.0",
+        "LSMinimumSystemVersion": "13.0" if IS_X64 else "11.0",   # 인텔용은 Qt 6.11(macOS 13 이상)로 빌드
         "NSHumanReadableCopyright": "Copyright (c) 2026 UPCON",
         # Unsigned 개발 빌드임을 스스로 감추지 않는다 — 코드서명/Notarization 은 이번 STEP에서 하지 않는다.
         "LSApplicationCategoryType": "public.app-category.video",

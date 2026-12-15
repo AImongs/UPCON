@@ -288,7 +288,7 @@ def _macos_vulkan_devices() -> list[GpuInfo]:
                 vendor = (GpuVendor.AMD if "AMD" in name else
                           GpuVendor.INTEL if "Intel" in name else GpuVendor.OTHER)
                 devices[index] = GpuInfo(vendor=vendor, name=name, vulkan_available=True,
-                    vulkan_device_index=int(index), is_integrated="Apple" in name)
+                    vulkan_device_index=int(index), is_integrated="Apple" in name or "Intel" in name)   # 인텔 Mac: 내장 Intel 보다 AMD 를 쓴다
         return list(devices.values())
     except Exception as exc:
         log.warning("macOS GPU detection failed: %s", exc)

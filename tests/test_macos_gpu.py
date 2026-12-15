@@ -8,6 +8,13 @@ def test_engine_device_indices(monkeypatch):
     assert [(d.name, d.vulkan_device_index) for d in devices] == [('Apple M4', 0), ('AMD Radeon', 1)]
     assert devices[0].is_integrated and all(d.vulkan_available for d in devices)
 
+def test_intel_mac_prefers_amd_over_integrated(monkeypatch):
+    monkeypatch.setattr('upcon.core.binaries.find_binary', lambda name: '/engine')
+    monkeypatch.setattr(env.subprocess, 'run', lambda *a, **kw: SimpleNamespace(returncode=255, stderr='[0 Intel(R) UHD Graphics 630] queueC=0\n[1 AMD Radeon Pro 5300M] queueC=0\n'))
+    devices = env._macos_vulkan_devices()
+    assert [d.is_integrated for d in devices] == [True, False]
+    assert env.SystemEnv(gpus=devices).primary_gpu.vulkan_device_index == 1
+
 def test_no_metal_is_unavailable(monkeypatch):
     monkeypatch.setattr('upcon.core.binaries.find_binary', lambda name: '/engine')
     monkeypatch.setattr(env.subprocess, 'run', lambda *a, **kw: SimpleNamespace(returncode=255, stderr='vkCreateInstance failed -9'))

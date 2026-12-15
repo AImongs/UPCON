@@ -9,6 +9,9 @@
 #
 # 사용법 (macOS 러너에서):
 #     bash scripts/build_ffmpeg_macos_arm64.sh
+#     ARCH=x64 bash scripts/build_ffmpeg_macos_arm64.sh     # 인텔 Mac 용(2026-12-15) → bin-macos-x64/
+#       Apple 실리콘 Mac 에서 교차 빌드한다(-arch x86_64). x264·FFmpeg 의 x86 어셈블리에 nasm 이 필요하다.
+#       pkg-config 가 기본 이름으로 없으면 PKG_CONFIG=<경로> 로 알려 준다.
 #
 # 결과:
 #     bin-macos-arm64/ffmpeg, bin-macos-arm64/ffprobe   (arm64, 실행 권한 부여)
@@ -39,10 +42,26 @@ if [[ "$(uname -s)" != "Darwin" || "$(uname -m)" != "arm64" ]]; then
     exit 1
 fi
 
+ARCH="${ARCH:-arm64}"
+case "$ARCH" in
+    arm64) MACHO="arm64" ;;
+    x64)   MACHO="x86_64" ;;
+    *) echo "ARCH 는 arm64 또는 x64 여야 합니다: $ARCH" >&2; exit 1 ;;
+esac
+X264_CROSS=(); FFMPEG_CROSS=()
+if [[ "$ARCH" == "x64" ]]; then
+    command -v nasm >/dev/null || { echo "인텔용 빌드에는 nasm 이 필요합니다(없으면 인코딩이 몇 배 느려짐)" >&2; exit 1; }
+    # 정하지 않으면 빌드한 Mac 의 macOS 버전이 최소 버전으로 찍힌다. 인텔 Mac 은 macOS 26 이 마지막이라 반드시 낮춰야 한다.
+    export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-12.0}"
+    export CC="clang -arch x86_64"
+    X264_CROSS=(--host=x86_64-apple-darwin)
+    FFMPEG_CROSS=(--enable-cross-compile --target-os=darwin --arch=x86_64 "--cc=clang -arch x86_64")
+fi
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WORK="${ROOT}/build-ffmpeg-macos-arm64"
-OUT="${ROOT}/bin-macos-arm64"
-SRC_OUT="${ROOT}/dist-ffmpeg-source-macos"
+WORK="${ROOT}/build-ffmpeg-macos-${ARCH}"
+OUT="${ROOT}/bin-macos-${ARCH}"
+SRC_OUT="${ROOT}/dist-ffmpeg-source-macos"; [[ "$ARCH" == "arm64" ]] || SRC_OUT="${SRC_OUT}-${ARCH}"
 JOBS="$(sysctl -n hw.ncpu)"
 
 # ---- 고정된 소스 (docs/MACOS_FFMPEG_SOURCE.md 와 반드시 일치해야 한다) ----
@@ -65,6 +84,9 @@ verify_sha256() {
     fi
     echo "  sha256 OK: $file"
 }
+
+# FFmpeg 의 version.sh 가 바깥 UPCON 저장소의 git 태그를 FFmpeg 버전으로 적지 않게 한다.
+export GIT_CEILING_DIRECTORIES="$ROOT/build-ffmpeg-macos-${ARCH}"
 
 rm -rf "$WORK"
 mkdir -p "$WORK" "$OUT" "$SRC_OUT"
@@ -90,7 +112,7 @@ GOT_COMMIT="$(git -C "$X264_SRC_DIR" rev-parse HEAD)"
 [[ "$GOT_COMMIT" == "$X264_COMMIT" ]] || { echo "x264 커밋이 예상과 다릅니다: $GOT_COMMIT" >&2; exit 1; }
 (
     cd "$X264_SRC_DIR"
-    ./configure --prefix="$X264_PREFIX" --enable-static --disable-cli --disable-opencl
+    ./configure --prefix="$X264_PREFIX" --enable-static --disable-cli --disable-opencl ${X264_CROSS[@]+"${X264_CROSS[@]}"}
     make -j"$JOBS"
     make install
 )
@@ -110,7 +132,9 @@ FFMPEG_PREFIX="$WORK/ffmpeg-prefix"
         --disable-ffplay \
         --disable-doc \
         --disable-debug \
+        --pkg-config="${PKG_CONFIG:-pkg-config}" \
         --pkg-config-flags="--static" \
+        ${FFMPEG_CROSS[@]+"${FFMPEG_CROSS[@]}"} \
         --extra-cflags="-I${X264_PREFIX}/include" \
         --extra-ldflags="-L${X264_PREFIX}/lib"
     echo "=== configure 요약 (docs/MACOS_FFMPEG_SOURCE.md 대조용) ==="
@@ -122,20 +146,23 @@ FFPROBE_BIN="$FFMPEG_SRC_DIR/ffprobe"
 test -x "$FFMPEG_BIN" && test -x "$FFPROBE_BIN" || { echo "ffmpeg/ffprobe 빌드 결과가 없습니다" >&2; exit 1; }
 
 # ============================================================ 4) 산출물 배치
-echo "[4/5] bin-macos-arm64/ 로 복사"
+echo "[4/5] bin-macos-${ARCH}/ 로 복사"
 cp "$FFMPEG_BIN" "$OUT/ffmpeg"
 cp "$FFPROBE_BIN" "$OUT/ffprobe"
 chmod +x "$OUT/ffmpeg" "$OUT/ffprobe"
 file "$OUT/ffmpeg" "$OUT/ffprobe"
+for b in ffmpeg ffprobe; do
+    [[ "$(lipo -archs "$OUT/$b")" == "$MACHO" ]] || { echo "$b 가 $MACHO 가 아닙니다" >&2; exit 1; }
+done
 "$OUT/ffmpeg" -version | head -3
 "$OUT/ffprobe" -version | head -3
 
 # ============================================================ 5) Corresponding Source 패키징
-echo "[5/5] dist-ffmpeg-source-macos/ 로 Corresponding Source 패키징"
+echo "[5/5] $(basename "$SRC_OUT")/ 로 Corresponding Source 패키징"
 cp "$WORK/ffmpeg-src.tar.gz" "$SRC_OUT/ffmpeg-${FFMPEG_TAG}-source.tar.gz"
 ( cd "$X264_SRC_DIR" && git archive --format=tar.gz --output="$SRC_OUT/x264-${X264_COMMIT}-source.tar.gz" HEAD )
 {
-    echo "UPCON macOS(arm64) 동봉 FFmpeg/ffprobe — Corresponding Source 매니페스트"
+    echo "UPCON macOS(${ARCH}) 동봉 FFmpeg/ffprobe — Corresponding Source 매니페스트"
     echo "생성 시각(UTC): $(date -u +%FT%TZ)"
     echo ""
     echo "ffmpeg-${FFMPEG_TAG}-source.tar.gz"
@@ -147,8 +174,8 @@ cp "$WORK/ffmpeg-src.tar.gz" "$SRC_OUT/ffmpeg-${FFMPEG_TAG}-source.tar.gz"
     echo "  = x264 공식 저장소(videolan.org) commit ${X264_COMMIT} 그대로, 한 글자도 수정하지 않음"
     echo ""
     echo "빌드된 바이너리:"
-    echo "  bin-macos-arm64/ffmpeg   sha256: $(shasum -a 256 "$OUT/ffmpeg" | awk '{print $1}')"
-    echo "  bin-macos-arm64/ffprobe  sha256: $(shasum -a 256 "$OUT/ffprobe" | awk '{print $1}')"
+    echo "  bin-macos-${ARCH}/ffmpeg   sha256: $(shasum -a 256 "$OUT/ffmpeg" | awk '{print $1}')"
+    echo "  bin-macos-${ARCH}/ffprobe  sha256: $(shasum -a 256 "$OUT/ffprobe" | awk '{print $1}')"
 } > "$SRC_OUT/MANIFEST.txt"
 cat "$SRC_OUT/MANIFEST.txt"
 

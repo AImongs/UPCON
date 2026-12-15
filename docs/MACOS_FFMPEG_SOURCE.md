@@ -143,3 +143,13 @@ Release 자산 등으로 **별도 첨부**하는 방식을 Windows의 `dist-ffmp
 빌드 소요 시간, 최종 바이너리 크기, `ffmpeg -version` 실제 출력은 macOS 러너가 한 번 돌아야
 확정된다** — `.github/workflows/build-macos.yml`이 이 스크립트를 호출하도록 이미 연결해
 두었다.
+
+## 인텔 Mac 용 (x86_64, 2026-12-15 추가)
+
+`ARCH=x64 bash scripts/build_ffmpeg_macos_arm64.sh` — **소스·커밋·기능 구성은 위와 같고** 대상만 x86_64 다.
+
+- Apple 실리콘 Mac 에서 교차 빌드한다(`--enable-cross-compile --arch=x86_64 --target-os=darwin`, `clang -arch x86_64`).
+- x264·FFmpeg 의 x86 어셈블리에 `nasm` 이 필요하다(빌드 도구일 뿐 동봉하지 않음. 검증: nasm 2.16.03).
+- 최소 macOS 는 12.0(`MACOSX_DEPLOYMENT_TARGET`). 정하지 않으면 빌드한 Mac 의 버전이 찍히는데 인텔 Mac 은 macOS 26 이 마지막이다.
+- 결과: `bin-macos-x64/`, Corresponding Source 는 `dist-ffmpeg-source-macos-x64/`.
+- 앱 빌드: `ARCH=x64 bash packaging/build_macos.sh` → `dist/UPCON_<버전>_macOS_Intel.zip` (Qt 6.11, macOS 13 이상).
