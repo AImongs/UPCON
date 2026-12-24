@@ -150,6 +150,6 @@ Release 자산 등으로 **별도 첨부**하는 방식을 Windows의 `dist-ffmp
 
 - Apple 실리콘 Mac 에서 교차 빌드한다(`--enable-cross-compile --arch=x86_64 --target-os=darwin`, `clang -arch x86_64`).
 - x264·FFmpeg 의 x86 어셈블리에 `nasm` 이 필요하다(빌드 도구일 뿐 동봉하지 않음. 검증: nasm 2.16.03).
-- 최소 macOS 는 12.0(`MACOSX_DEPLOYMENT_TARGET`). 정하지 않으면 빌드한 Mac 의 버전이 찍히는데 인텔 Mac 은 macOS 26 이 마지막이다.
+- 최소 macOS 는 Apple 실리콘용·인텔용 모두 12.0(`MACOSX_DEPLOYMENT_TARGET`, 2026-12-24). 정하지 않으면 빌드한 Mac 의 버전이 찍히는데 인텔 Mac 은 macOS 26 이 마지막이다.
 - 결과: `bin-macos-x64/`, Corresponding Source 는 `dist-ffmpeg-source-macos-x64/`.
 - 앱 빌드: `ARCH=x64 bash packaging/build_macos.sh` → `dist/UPCON_<버전>_macOS_Intel.zip` (Qt 6.11, macOS 13 이상).

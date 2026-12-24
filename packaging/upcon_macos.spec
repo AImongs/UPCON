@@ -105,7 +105,7 @@ app = BUNDLE(
     version=APP_VERSION,
     info_plist={
         "NSHighResolutionCapable": True,
-        "LSMinimumSystemVersion": "13.0" if IS_X64 else "11.0",   # 인텔용은 Qt 6.11(macOS 13 이상)로 빌드
+        "LSMinimumSystemVersion": "13.0",   # Qt 6.11 (build_macos.sh 에서 고정)
         "NSHumanReadableCopyright": "Copyright (c) 2026 UPCON",
         # Unsigned 개발 빌드임을 스스로 감추지 않는다 — 코드서명/Notarization 은 이번 STEP에서 하지 않는다.
         "LSApplicationCategoryType": "public.app-category.video",

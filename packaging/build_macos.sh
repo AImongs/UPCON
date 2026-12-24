@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # UPCON.app + 배포 zip(이름은 기존 배포와 같은 규칙).
-#   bash packaging/build_macos.sh              Apple 실리콘 → dist/UPCON_<버전>_macOS_AppleSilicon.zip
+#   bash packaging/build_macos.sh              Apple 실리콘(macOS 13 이상) → dist/UPCON_<버전>_macOS_AppleSilicon.zip
 #   ARCH=x64 bash packaging/build_macos.sh     인텔 Mac(macOS 13 이상) → dist/UPCON_<버전>_macOS_Intel.zip
 # 먼저 scripts/build_ffmpeg_macos_arm64.sh(인텔은 ARCH=x64)로 FFmpeg 를, bin/ 에 macOS 용 realesrgan-ncnn-vulkan(겸용)을 준비한다.
 # Apple 실리콘 Mac 에서 인텔용을 만들 때는 Rosetta 가 필요하다.
@@ -9,11 +9,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 ARCH="${ARCH:-arm64}"
 case "$ARCH" in
-  arm64) PY="cpython-3.12-macos-aarch64"; MACHO="arm64"; LABEL="AppleSilicon"; QT="PySide6>=6.11,<7" ;;
-  # Qt 6.12 는 macOS 14.4 이상에서만 된다 — 오래된 인텔 Mac 을 위해 macOS 13 부터 되는 6.11 로 묶는다.
-  x64)   PY="cpython-3.12-macos-x86_64";  MACHO="x86_64"; LABEL="Intel"; QT="PySide6>=6.11,<6.12" ;;
+  arm64) PY="cpython-3.12-macos-aarch64"; MACHO="arm64"; LABEL="AppleSilicon" ;;
+  x64)   PY="cpython-3.12-macos-x86_64";  MACHO="x86_64"; LABEL="Intel" ;;
   *) echo "ARCH 는 arm64 또는 x64 여야 합니다: $ARCH" >&2; exit 1 ;;
 esac
+# PySide6 6.12 는 macOS 15.4 이상에서만 열린다 — macOS 13 부터 되는 6.11 로 묶는다.
+QT="PySide6>=6.11,<6.12"
 UV="$(command -v uv || echo "$HOME/.local/bin/uv")"
 VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' upcon/version.py)"
 OUT="$ROOT/dist-macos-$VERSION-$ARCH"

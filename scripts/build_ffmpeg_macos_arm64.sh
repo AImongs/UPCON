@@ -48,11 +48,11 @@ case "$ARCH" in
     x64)   MACHO="x86_64" ;;
     *) echo "ARCH 는 arm64 또는 x64 여야 합니다: $ARCH" >&2; exit 1 ;;
 esac
+# 정하지 않으면 빌드한 Mac 의 macOS 버전이 최소 버전으로 찍힌다(0.4.0 까지 M1 용이 27.0). 인텔 Mac 은 macOS 26 이 마지막이다.
+export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-12.0}"
 X264_CROSS=(); FFMPEG_CROSS=()
 if [[ "$ARCH" == "x64" ]]; then
     command -v nasm >/dev/null || { echo "인텔용 빌드에는 nasm 이 필요합니다(없으면 인코딩이 몇 배 느려짐)" >&2; exit 1; }
-    # 정하지 않으면 빌드한 Mac 의 macOS 버전이 최소 버전으로 찍힌다. 인텔 Mac 은 macOS 26 이 마지막이라 반드시 낮춰야 한다.
-    export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-12.0}"
     export CC="clang -arch x86_64"
     X264_CROSS=(--host=x86_64-apple-darwin)
     FFMPEG_CROSS=(--enable-cross-compile --target-os=darwin --arch=x86_64 "--cc=clang -arch x86_64")
